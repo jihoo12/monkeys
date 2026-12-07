@@ -345,7 +345,7 @@ The SVG itself is cache-friendly: it contains no external assets and no network 
 
 This section covers the workflow that maintains **this** repository. To generate a civilization in your own repository, use the [reusable action](#add-it-to-your-repository) instead.
 
-The included workflow is [`.github/workflows/monkeys.yml`](.github/workflows/monkeys.yml). It runs on relevant pushes to `main` or `master`, or manually through `workflow_dispatch`. There is no daily schedule. A separate [`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs typechecks, tests, and SVG compatibility checks on pull requests.
+The included workflow is [`.github/workflows/monkeys.yml`](.github/workflows/monkeys.yml). It runs on relevant pushes to `main` or `master`, manually through `workflow_dispatch`, every Monday, and on the dates that switch the widely shared holiday themes on and off (Oct 31, Nov 1, Dec 24, Dec 27, Dec 31, Jan 2, Feb 14, Feb 15). There is no daily schedule, so the repository gets roughly 60 refresh commits a year instead of 365. A separate [`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs typechecks, tests, and SVG compatibility checks on pull requests.
 
 It does the following:
 

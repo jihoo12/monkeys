@@ -1,6 +1,16 @@
 name: Monkey Civilization
 
 on:
+  # Weekly refresh keeps the 365-day window and the season current without a
+  # commit every day. The extra dates switch holiday themes on and back off:
+  # Halloween, Christmas, New Year, and Valentine's Day.
+  schedule:
+    - cron: '17 3 * * 1'
+    - cron: '17 3 31 10 *'
+    - cron: '17 3 1 11 *'
+    - cron: '17 3 24,27,31 12 *'
+    - cron: '17 3 2 1 *'
+    - cron: '17 3 14,15 2 *'
   workflow_dispatch:
     inputs:
       username:
