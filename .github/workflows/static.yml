@@ -42,6 +42,8 @@ jobs:
           mkdir -p site
           cp examples/gallery.html site/index.html
           cp -R examples/ages site/ages
+          cp -R examples/holidays site/holidays
+          cp -R examples/seasons site/seasons
           test -s site/index.html
           for age in stone medieval industrial modern space; do
             test -s "site/ages/$age.svg"
@@ -49,9 +51,9 @@ jobs:
       - name: Setup Pages
         uses: actions/configure-pages@v5
       - name: Upload artifact
-        uses: actions/upload-pages-artifact@v3
+        uses: actions/upload-pages-artifact@v4
         with:
-          # Upload the directory containing index.html and the age SVG assets.
+          # Upload index.html with the age, holiday, and season SVG assets.
           path: 'site'
       - name: Deploy to GitHub Pages
         id: deployment
