@@ -3,6 +3,7 @@ import { isAbsolute, relative, resolve } from 'node:path';
 import { formatCompatibilityReport } from './compat.ts';
 import { generateCivilization, type GenerateResult } from './generate.ts';
 import { parseHolidayOption } from './render/holidays.ts';
+import { parseSeasonOption } from './render/seasons.ts';
 import { formatNumber } from './util/date.ts';
 
 const FALSE_VALUES = new Set(['false', '0', 'no', 'off']);
@@ -31,6 +32,7 @@ async function main(): Promise<void> {
   const jsonOutput = readInput('JSON_OUTPUT');
   const animate = !FALSE_VALUES.has(readInput('ANIMATE').toLowerCase());
   const holiday = parseHolidayOption(readInput('HOLIDAY') || 'auto');
+  const season = parseSeasonOption(readInput('SEASON') || 'auto');
 
   if (!token) {
     fail(
@@ -50,6 +52,7 @@ async function main(): Promise<void> {
     json: jsonOutput ? resolveFromWorkspace(workspace, jsonOutput) : undefined,
     animation: animate,
     holiday,
+    season,
     endpoint: graphqlEndpoint(),
   });
 
@@ -105,6 +108,7 @@ async function publishResult(result: GenerateResult, workspace: string): Promise
     `  ${state.milestones.buildings} buildings · ${state.stats.activeDays} active days · seed ${state.seed}`,
   );
   if (result.holiday) console.log(`  Holiday theme: ${result.holiday.name}`);
+  else if (result.season) console.log(`  Season: ${result.season.name}`);
   console.log(`  ${formatCompatibilityReport(report)}`);
 
   await setOutput('svg_path', result.outPath);
@@ -114,6 +118,8 @@ async function publishResult(result: GenerateResult, workspace: string): Promise
   await setOutput('contributions', String(state.totalContributions));
   await setOutput('buildings', String(state.milestones.buildings));
   await setOutput('holiday', result.holiday?.name ?? '');
+  await setOutput('season', result.season?.name ?? '');
+  await setOutput('monuments', String(state.monuments));
 
   await writeSummary(
     [
@@ -126,6 +132,8 @@ async function publishResult(result: GenerateResult, workspace: string): Promise
       `- SVG: \`${svgPath}\``,
       ...(jsonPath ? [`- JSON: \`${jsonPath}\``] : []),
       ...(result.holiday ? [`- Holiday theme: ${result.holiday.name}`] : []),
+      ...(result.season ? [`- Season: ${result.season.name}`] : []),
+      ...(state.monuments > 0 ? [`- Golden Banana Monuments: ${state.monuments}`] : []),
       `- Seed: \`${state.seed}\``,
       `- Compatibility: ${report.ok ? 'pass' : 'FAIL'}`,
       '',

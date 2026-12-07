@@ -2,6 +2,7 @@ import type { CivilizationState, ContributionHistory } from '../types.ts';
 import { paletteFor } from './palette.ts';
 import { applyHolidayPalette, resolveHoliday, type HolidayOption } from './holidays.ts';
 import { renderScene } from './scene.ts';
+import { applySeasonPalette, resolveSeason, type SeasonOption } from './seasons.ts';
 import { renderHud } from './hud.ts';
 import { escapeXml } from './svg.ts';
 import { formatNumber } from '../util/date.ts';
@@ -15,6 +16,12 @@ export interface RenderOptions {
    * `none` disables it, or pass an explicit id.
    */
   holiday?: HolidayOption;
+  /**
+   * Season: `auto` (the default) uses northern-hemisphere months from the last
+   * day of the window, `south` flips them, `none` disables it, or pass an id.
+   * An active holiday theme takes precedence over the season.
+   */
+  season?: SeasonOption;
 }
 
 export const CANVAS_WIDTH = 960;
@@ -27,8 +34,9 @@ export function renderCivilization(
 ): string {
   const animation = options.animation ?? true;
   const holiday = resolveHoliday(options.holiday, history.to);
-  const palette = applyHolidayPalette(paletteFor(state.age), holiday);
-  const scene = renderScene(state, history, palette, animation, holiday);
+  const season = holiday ? null : resolveSeason(options.season, history.to);
+  const palette = applyHolidayPalette(applySeasonPalette(paletteFor(state.age), season), holiday);
+  const scene = renderScene(state, history, palette, animation, holiday, season);
   const hud = renderHud(state, palette);
 
   const holidayTitle = holiday ? `, ${holiday.name}` : '';
@@ -39,7 +47,7 @@ export function renderCivilization(
   const description = `${holidayGreeting}${state.stats.activeDays} active days, ${formatNumber(
     state.totalContributions,
   )} contributions, ${state.milestones.buildings} buildings. A deterministic pixel-art civilization powered by GitHub contributions.`;
-  const holidayClass = holiday ? ` holiday-${holiday.id}` : '';
+  const holidayClass = holiday ? ` holiday-${holiday.id}` : season ? ` season-${season.id}` : '';
 
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${CANVAS_WIDTH}" height="${CANVAS_HEIGHT}" viewBox="0 0 ${CANVAS_WIDTH} ${CANVAS_HEIGHT}" role="img" aria-labelledby="mc-title mc-desc" class="age-${state.age.id}${holidayClass}" preserveAspectRatio="xMidYMid meet">
 <title id="mc-title">${escapeXml(title)}</title>
@@ -87,6 +95,7 @@ const BASE_CSS = `
 .window{animation:window-glow 120s ease-in-out infinite}
 .cloud{animation:cloud-drift 26s ease-in-out infinite alternate}
 .bird{animation:bird-drift 12s ease-in-out infinite alternate}
+.monument{transform-box:fill-box;transform-origin:center;animation:float-slow 6s ease-in-out infinite alternate}
 .balloon{transform-box:fill-box;transform-origin:center;animation:float-slow 11s ease-in-out infinite alternate}
 .airship{transform-box:fill-box;transform-origin:center;animation:float-slow 15s ease-in-out infinite alternate-reverse}
 .heli{transform-box:fill-box;transform-origin:center;animation:heli-hover 7s ease-in-out infinite alternate}
@@ -183,7 +192,7 @@ const BASE_CSS = `
 @keyframes holo-flicker{0%,100%{opacity:.82}48%{opacity:.86}52%{opacity:.55}}
 @keyframes shoot{0%,72%{opacity:0;transform:translate(-40px,-20px)}76%{opacity:1}86%{opacity:0;transform:translate(80px,40px)}100%{opacity:0}}
 @keyframes header-in{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:translateY(0)}}
-@media (prefers-reduced-motion: reduce){.sun{opacity:1}.moon,.night,.firefly,.shooting-star{display:none}.star{opacity:.12}.age-space .star{opacity:.82}.lamp{opacity:.2}.window,.speech{opacity:1}.aurora{opacity:.5}.sun,.moon,.night,.star,.planet,.lamp,.firefly,.window,.cloud,.bird,.balloon,.airship,.heli,.satellite,.leaves,.aurora,.monkey-idle,.celebrate,.eye,.head,.tail,.leg,.arm,.carry,.tool,.walk,.windmill,.ferris,.turbine,.orbit,.gear,.dish,.telescope,.robotic-arm,.flag,.path-flag,.fire,.flame,.smoke,.steam,.blink,.radio-wave,.energy-arc,.drone,.speech,.dust,.note,.sparkle,.holo,.shooting-star,.tree-sway,.header{animation:none!important}}
+@media (prefers-reduced-motion: reduce){.sun{opacity:1}.moon,.night,.firefly,.shooting-star{display:none}.star{opacity:.12}.age-space .star{opacity:.82}.lamp{opacity:.2}.window,.speech{opacity:1}.aurora{opacity:.5}.sun,.moon,.night,.star,.planet,.monument,.lamp,.firefly,.window,.cloud,.bird,.balloon,.airship,.heli,.satellite,.leaves,.aurora,.monkey-idle,.celebrate,.eye,.head,.tail,.leg,.arm,.carry,.tool,.walk,.windmill,.ferris,.turbine,.orbit,.gear,.dish,.telescope,.robotic-arm,.flag,.path-flag,.fire,.flame,.smoke,.steam,.blink,.radio-wave,.energy-arc,.drone,.speech,.dust,.note,.sparkle,.holo,.shooting-star,.tree-sway,.header{animation:none!important}}
 `;
 
 const STATIC_CSS = `

@@ -18,6 +18,25 @@ const START_BANANAS = 20;
 const UPKEEP_PER_MONKEY = 0.5;
 const BASE_CAPACITY = 4;
 const MAX_VISIBLE_MONKEYS = 14;
+/** Monuments are drawn in the sky; more than this would not fit. */
+export const MAX_MONUMENTS = 9;
+
+/** Cost of the next Golden Banana Monument. Grows quadratically. */
+export function monumentCost(built: number): number {
+  return 1500 * (built + 1) ** 2;
+}
+
+const MONUMENT_LINES = [
+  'The monkeys cast a Golden Banana Monument. It is hollow, but so is ambition.',
+  'A second golden banana joins the sky. Tourists arrive from the next jungle.',
+  'Monument number three. The monkeys argue about which one is the original.',
+  'A fourth golden banana. The council declares a public holiday for polishing.',
+  'Five golden bananas orbit the village. The astronomers rename the sky.',
+  'Six monuments. A monkey suggests building something useful. The motion fails.',
+  'The seventh golden banana is unveiled. It is slightly larger, on purpose.',
+  'Eight monuments. The banana economy is officially a banana constellation.',
+  'The ninth and final golden banana completes the ring. The sky is full.',
+] as const;
 
 const MONKEY_NAMES = [
   'Momo',
@@ -162,6 +181,7 @@ export function simulateCivilization(history: ContributionHistory): Civilization
   let bananaIncome = 0;
   let bananaUpkeep = 0;
   let foodPerDay = 0;
+  let monuments = 0;
   let spaceDay: number | null = null;
   let firstContributionDay: number | null = null;
   const events: SimEvent[] = [];
@@ -290,6 +310,27 @@ export function simulateCivilization(history: ContributionHistory): Civilization
       }
     }
 
+    // Endgame: once the final age is reached and every plot holds its final
+    // building, surplus bananas go into Golden Banana Monuments. Population
+    // growth is paid for first, so monuments never starve the tribe.
+    const maxed =
+      nextAgeFor(age) === null &&
+      slots.every((slot) => slot.unlocked && slot.level === ageIndex);
+    const capacityNow = capacityFor(slotMap);
+    if (maxed && monuments < MAX_MONUMENTS && population >= capacityNow) {
+      const cost = monumentCost(monuments);
+      if (bananas >= cost) {
+        bananas -= cost;
+        monuments += 1;
+        addEvent(
+          dayNumber,
+          day.date,
+          'monument',
+          MONUMENT_LINES[monuments - 1] ?? MONUMENT_LINES[0],
+        );
+      }
+    }
+
     const capacity = capacityFor(slotMap);
     const growthCost = Math.round(18 + population * 4);
     if (population < capacity && bananas >= growthCost && dayNumber - lastGrowthDay >= 2) {
@@ -384,6 +425,7 @@ export function simulateCivilization(history: ContributionHistory): Civilization
     population,
     capacity: finalCapacity,
     foodPerDay,
+    monuments,
     slots,
     monkeys,
     visibleMonkeys,

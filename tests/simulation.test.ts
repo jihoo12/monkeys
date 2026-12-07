@@ -167,3 +167,25 @@ test('daysFromCounts fills a contiguous date range', () => {
     ],
   );
 });
+
+test('surplus bananas become Golden Banana Monuments only at the very end', async () => {
+  const { MAX_MONUMENTS, monumentCost } = await import('../src/sim/engine.ts');
+  for (const profile of PROFILES) {
+    const state = simulateCivilization(demoHistory(profile));
+    const events = state.events.filter((event) => event.type === 'monument');
+    assert.equal(events.length, state.monuments, `${profile} monument events`);
+    assert.ok(state.monuments <= MAX_MONUMENTS);
+    if (state.monuments > 0) {
+      assert.equal(state.nextAge, null, `${profile} only builds monuments in the final age`);
+      assert.ok(state.slots.every((slot) => slot.level === state.ageIndex));
+    }
+  }
+  assert.ok(simulateCivilization(demoHistory('space')).monuments > 0);
+  assert.ok(monumentCost(1) > monumentCost(0));
+
+  // A huge history fills the sky but never exceeds the cap.
+  const days = daysFromCounts(Array.from({ length: 365 }, () => 80), DEMO_START, DEMO_END);
+  const rich = simulateCivilization(makeHistory({ username: 'rich', days, from: DEMO_START, to: DEMO_END, source: 'demo' }));
+  assert.equal(rich.monuments, MAX_MONUMENTS);
+  assert.ok(rich.bananas >= 0);
+});

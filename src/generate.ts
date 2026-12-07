@@ -5,6 +5,7 @@ import { fetchContributionHistory } from './data/contributions.ts';
 import { demoHistory, type DemoProfile } from './data/demo.ts';
 import { renderCivilization } from './render/render.ts';
 import { resolveHoliday, type HolidayDefinition, type HolidayOption } from './render/holidays.ts';
+import { resolveSeason, type SeasonDefinition, type SeasonOption } from './render/seasons.ts';
 import { simulateCivilization } from './sim/engine.ts';
 import type { CivilizationState, ContributionHistory } from './types.ts';
 
@@ -27,6 +28,11 @@ export interface GenerateOptions {
    * pass an explicit holiday id.
    */
   holiday?: HolidayOption;
+  /**
+   * Season: `auto` (default, northern hemisphere), `south`, `none`, or an id.
+   * Skipped while a holiday theme is active.
+   */
+  season?: SeasonOption;
   /** Override the GraphQL endpoint (GitHub Enterprise, tests). */
   endpoint?: string;
   fetchImpl?: typeof fetch;
@@ -40,10 +46,12 @@ export interface CivilizationSummary {
   population: number;
   capacity: number;
   bananas: number;
+  monuments: number;
   contributions: number;
   activeDays: number;
   buildings: Array<{ id: string; level: number; builtOnDay: number | null }>;
   holiday: string | null;
+  season: string | null;
   lastEvent: string;
 }
 
@@ -52,6 +60,7 @@ export interface GenerateResult {
   state: CivilizationState;
   history: ContributionHistory;
   holiday: HolidayDefinition | null;
+  season: SeasonDefinition | null;
   report: CompatibilityReport;
   outPath: string;
   jsonPath?: string;
@@ -67,9 +76,11 @@ export async function generateCivilization(options: GenerateOptions): Promise<Ge
   const history = options.demo ? demoHistory(options.demo) : await loadHistory(options);
   const state = simulateCivilization(history);
   const holiday = resolveHoliday(options.holiday, history.to);
+  const season = holiday ? null : resolveSeason(options.season, history.to);
   const svg = renderCivilization(state, history, {
     animation: options.animation ?? true,
     holiday: holiday?.id ?? 'none',
+    season: season?.id ?? 'none',
   });
   const report = checkSvgCompatibility(svg);
 
@@ -83,17 +94,18 @@ export async function generateCivilization(options: GenerateOptions): Promise<Ge
     await mkdir(dirname(jsonPath), { recursive: true });
     await writeFile(
       jsonPath,
-      `${JSON.stringify(summarizeCivilization(state, holiday), null, 2)}\n`,
+      `${JSON.stringify(summarizeCivilization(state, holiday, season), null, 2)}\n`,
       'utf8',
     );
   }
 
-  return { svg, state, history, holiday, report, outPath, jsonPath };
+  return { svg, state, history, holiday, season, report, outPath, jsonPath };
 }
 
 export function summarizeCivilization(
   state: CivilizationState,
   holiday: HolidayDefinition | null = null,
+  season: SeasonDefinition | null = null,
 ): CivilizationSummary {
   return {
     username: state.username,
@@ -103,6 +115,7 @@ export function summarizeCivilization(
     population: state.population,
     capacity: state.capacity,
     bananas: Math.round(state.bananas),
+    monuments: state.monuments,
     contributions: state.totalContributions,
     activeDays: state.stats.activeDays,
     buildings: state.slots
@@ -113,6 +126,7 @@ export function summarizeCivilization(
         builtOnDay: slot.builtOnDay,
       })),
     holiday: holiday?.name ?? null,
+    season: season?.name ?? null,
     lastEvent: state.lastEvent.text,
   };
 }

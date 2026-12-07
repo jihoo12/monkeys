@@ -32,6 +32,8 @@ The simulation is deterministic. The same contribution history always produces e
 - **CSS-only animation**: walking, bobbing, tail wags, working arms, smoke, fire, clouds, windmills, turbines, Ferris wheels, orbiting bananas, rocket flames, stars, day/night, fireflies, and speech bubbles.
 - **Reproducible demos** for five ages: stone, medieval, industrial, modern, and space.
 - **Date-driven holiday themes** for New Year, Valentine's Day, St. Patrick's Day, Easter, Independence Day, Halloween, Thanksgiving, and Christmas, each with its own palette, greeting, sky set piece, ground cover, pixel-art decorations, and monkey costumes. Themes tied to one country or faith are opt-in.
+- **Seasons**: spring blossoms, summer butterflies, autumn leaves, and winter snow tint the meadow all year round, with a southern-hemisphere option.
+- **Endgame banana sink**: once every plot holds its space-age building, surplus bananas become Golden Banana Monuments that fill the sky.
 - **Local preview server** that mimics GitHub's light and dark README contexts.
 - **Compatibility checker** for the SVG subset that GitHub renders reliably inside `<img>`.
 - **Tests** for determinism, simulation invariants, GraphQL parsing, rendering, CLI behavior, compatibility rules, and the action running from a separate consumer workspace.
@@ -90,8 +92,9 @@ That is the whole setup. The action runs from its own checkout, installs nothing
 | `json_output` | no | empty | Optional JSON summary path. |
 | `animate` | no | `true` | Set to `false` for a fully static SVG. |
 | `holiday` | no | `auto` | Holiday theme: `auto` uses the generation date with widely shared holidays only, `all` adds regional holidays, `none` disables it, or pass a theme id such as `halloween`. |
+| `season` | no | `auto` | Season: `auto` uses northern-hemisphere months from the generation date, `south` flips them, `none` disables it, or pass `spring`, `summer`, `autumn`, or `winter`. A holiday theme takes precedence. |
 
-Outputs: `svg_path`, `json_path`, `age`, `population`, `contributions`, `buildings`, and `holiday`.
+Outputs: `svg_path`, `json_path`, `age`, `population`, `contributions`, `buildings`, `holiday`, `season`, and `monuments`.
 
 > **Token note:** the automatic `GITHUB_TOKEN` works for many public calendars. If GitHub rejects the query, pass a classic PAT with `read:user` instead: `github_token: ${{ secrets.MONKEY_TOKEN }}`. Private contribution counts also require a token that can see those repositories.
 
@@ -166,6 +169,7 @@ The CLI prints a summary, runs the compatibility checker, and exits non-zero if 
 | `--json <path>` | Also write a machine-readable summary. |
 | `--no-animation` | Emit a static SVG with no keyframes or animation declarations. |
 | `--holiday <theme>` | Holiday theme: `auto` (default), `all`, `none`, or a theme id. |
+| `--season <season>` | Season: `auto` (default, northern hemisphere), `south`, `none`, or `spring`/`summer`/`autumn`/`winter`. |
 | `--help`, `-h` | Show help. |
 
 ## How it works
@@ -199,7 +203,8 @@ The engine walks the days in order:
 - Population is capped by housing. Food reduces effective upkeep.
 - Each of the 8 plots unlocks when the age and population requirements are met, then upgrades one tier per day when affordable.
 - Ages advance at fixed contribution thresholds. Each age has a different palette, building set, and yield multiplier.
-- Chronicle events record ages, builds, upgrades, streaks, meteor showers, population milestones, famines, and jokes.
+- In the final age, once every plot holds its final building and housing is full, surplus bananas buy Golden Banana Monuments. Each costs `1500 × n²` bananas (1.5k, 6k, 13.5k, …) and up to 9 hang in an arc across the sky.
+- Chronicle events record ages, builds, upgrades, streaks, meteor showers, population milestones, famines, monuments, and jokes.
 
 ### 3. Render
 
@@ -235,7 +240,20 @@ The holiday theme is derived from the window's last date (`--to`), not from `Dat
 | Modern | 800 | ×1.70 | Apartments, vertical farms, civic center, robotics lab, broadcast tower, solar array |
 | Space | 1,800 | ×2.20 | Habitat domes, hydroponic domes, space elevator, nano-forge, observatory, orbital banana, fusion reactor, rocket pad |
 
-The HUD shows the current age, level, population, capacity, bananas, daily income, contribution total, active days, and a segmented age-progress bar. The contribution path at the bottom of the scene is a weekly heatmap; age milestones get little flags.
+The HUD shows the current age, level, population, capacity, bananas, daily income, contribution total, active days, and a segmented age-progress bar. In the final age, the level line shows how many Golden Banana Monuments stand (`GOLD X5`). The contribution path at the bottom of the scene is a weekly heatmap; age milestones get little flags.
+
+## Seasons
+
+Outside holidays, the scene follows the season of the window's last day. Seasons use meteorological months:
+
+| Season | Northern months | What changes |
+| --- | --- | --- |
+| Spring | Mar – May | Fresher greens, blossoms in the meadow, falling cherry petals |
+| Summer | Jun – Aug | Deeper greens, wildflowers, butterflies |
+| Autumn | Sep – Nov | Ochre meadow, orange foliage, leaf litter, falling leaves |
+| Winter | Dec – Feb | Frosted meadow, snow patches, light snowfall |
+
+Pass `--season south` (or `season: south` in the action) to flip the months for the southern hemisphere, `none` to disable seasons, or a season id to force one. A holiday theme always takes precedence over the season, and the season never changes the simulation.
 
 ## Holiday themes
 

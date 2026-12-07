@@ -119,7 +119,8 @@ export type SimEventType =
   | 'windfall'
   | 'humor'
   | 'famine'
-  | 'space';
+  | 'space'
+  | 'monument';
 
 export interface SimEvent {
   day: number;
@@ -145,6 +146,11 @@ export interface CivilizationState {
   population: number;
   capacity: number;
   foodPerDay: number;
+  /**
+   * Golden Banana Monuments bought with surplus bananas once every plot has
+   * reached the final age's building. This is the endgame banana sink.
+   */
+  monuments: number;
   slots: SlotState[];
   monkeys: MonkeyState[];
   visibleMonkeys: MonkeyState[];

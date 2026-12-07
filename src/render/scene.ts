@@ -13,6 +13,8 @@ import {
   type HolidayDefinition,
 } from './holidays.ts';
 import { circle, ellipse, escapeXml, line, poly, rect } from './svg.ts';
+import { renderMonuments } from './monuments.ts';
+import { renderSeasonOverlay, renderSeasonTerrain, SEASON_CSS, type SeasonDefinition } from './seasons.ts';
 import { pixelText, pixelTextWidth } from './pixel-font.ts';
 import { createRng, type Rng } from '../util/rng.ts';
 import { formatNumber } from '../util/date.ts';
@@ -69,10 +71,13 @@ export function renderScene(
   palette: Palette,
   animation: boolean,
   holiday: HolidayDefinition | null = null,
+  season: SeasonDefinition | null = null,
 ): SceneResult {
   const rng = createRng(`scene:${state.seed}:${state.age.id}`);
   // Holiday art gets its own stream so non-holiday output never changes.
   const holidayRng = createRng(`holiday:${state.seed}:${state.age.id}:${holiday?.id ?? 'none'}`);
+  // Seasons get their own stream too, so other layers never shift.
+  const seasonRng = createRng(`season:${state.seed}:${state.age.id}:${season?.id ?? 'none'}`);
   const lights: LightSource[] = [];
   const walkers: WalkerAnimation[] = [];
 
@@ -83,6 +88,7 @@ export function renderScene(
     renderSun(palette, state),
     renderClouds(rng, palette, state),
     renderSkyCraft(rng, palette, state),
+    renderMonuments(state, palette),
     renderBirds(palette, state),
     renderMountains(rng, palette, state),
     renderTreeLine(rng, palette, state),
@@ -93,6 +99,7 @@ export function renderScene(
   const ground = [
     renderGround(rng, palette, state),
     holiday ? renderHolidayTerrain(holiday, holidayRng, palette) : '',
+    season ? renderSeasonTerrain(season, seasonRng) : '',
     renderContributionPath(history, state, palette),
   ].join('');
 
@@ -123,6 +130,7 @@ export function renderScene(
   const fireflies = renderFireflies(rng, palette, state);
   const lightLayer = renderLights(lights, palette);
   const holidayOverlay = holiday ? renderHolidayOverlay(holiday, holidayRng, palette, history.to) : '';
+  const seasonOverlay = season ? renderSeasonOverlay(season, seasonRng) : '';
   const header = renderHeader(state, palette, holiday);
 
   const svg = [
@@ -139,11 +147,12 @@ export function renderScene(
     fireflies,
     lightLayer,
     holidayOverlay,
+    seasonOverlay,
     header,
   ].join('');
 
   const css = animation
-    ? `${renderSceneCss(walkers)}${holiday ? holidayCss(holiday) : ''}`
+    ? `${renderSceneCss(walkers)}${holiday ? holidayCss(holiday) : ''}${season ? SEASON_CSS : ''}`
     : '';
   return { svg, css, lights };
 }

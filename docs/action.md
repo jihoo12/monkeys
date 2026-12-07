@@ -49,6 +49,7 @@ A complete version that also writes and commits the JSON summary lives at
 | `json_output` | no | empty | Optional JSON summary path. Empty disables the summary. |
 | `animate` | no | `true` | `false`/`0`/`no`/`off` emits a fully static SVG. |
 | `holiday` | no | `auto` | `auto` picks a widely shared holiday (`new-year`, `valentines`, `halloween`, `christmas`) from the generation date, `all` also picks regional holidays (`st-patricks`, `easter`, `independence`, `thanksgiving`), `none` disables it, or pass any theme id to force it. |
+| `season` | no | `auto` | `auto` uses northern-hemisphere months from the generation date, `south` flips them for the southern hemisphere, `none` disables it, or pass `spring`, `summer`, `autumn`, or `winter`. An active holiday theme takes precedence. |
 
 ## Outputs
 
@@ -61,6 +62,8 @@ A complete version that also writes and commits the JSON summary lives at
 | `contributions` | Contributions in the 365-day window. |
 | `buildings` | Number of constructed buildings. |
 | `holiday` | Active holiday theme name, or empty when none is active. |
+| `season` | Active season name, or empty when a holiday theme or `none` is active. |
+| `monuments` | Golden Banana Monuments built with surplus bananas in the final age. |
 
 The action also appends a short summary to the job's step summary.
 
@@ -73,6 +76,17 @@ With the default `holiday: auto`, the generated SVG automatically uses the theme
   with:
     github_token: ${{ secrets.GITHUB_TOKEN }}
     holiday: halloween   # or all, none, christmas, independence, ...
+```
+
+## Seasons
+
+Outside holiday windows the scene follows the season of the last day of the window: spring blossoms, summer butterflies, autumn leaves, or winter snow. Southern-hemisphere profiles can flip the months:
+
+```yaml
+- uses: jihoo12/monkeys@v1
+  with:
+    github_token: ${{ secrets.GITHUB_TOKEN }}
+    season: south   # or none, spring, summer, autumn, winter
 ```
 
 ## How it runs

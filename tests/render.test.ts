@@ -53,7 +53,7 @@ test('all five ages render visibly different scenes', () => {
     const svg = svgs[i]!;
     const profile = PROFILES[i]!;
     const state = simulateCivilization(demoHistory(profile));
-    assert.ok(svg.includes(`class="age-${state.age.id}"`));
+    assert.match(svg, new RegExp(`class="age-${state.age.id}[ "]`));
     assert.ok(svg.includes(state.age.name));
     assert.ok(svg.includes(`@${state.username}`));
   }

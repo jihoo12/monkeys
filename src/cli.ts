@@ -2,6 +2,7 @@ import { formatCompatibilityReport } from './compat.ts';
 import { DEMO_PROFILES, type DemoProfile } from './data/demo.ts';
 import { generateCivilization } from './generate.ts';
 import { HOLIDAY_IDS, parseHolidayOption, type HolidayOption } from './render/holidays.ts';
+import { parseSeasonOption, SEASON_IDS, type SeasonOption } from './render/seasons.ts';
 import { formatNumber } from './util/date.ts';
 
 interface CliOptions {
@@ -14,6 +15,7 @@ interface CliOptions {
   json?: string;
   animation: boolean;
   holiday: HolidayOption;
+  season: SeasonOption;
   help: boolean;
 }
 
@@ -36,6 +38,9 @@ Options:
       --holiday <theme>    Holiday theme: auto (default, widely shared holidays
                            only), all (also regional holidays), none, or one of:
                            ${HOLIDAY_IDS.join(', ')}
+      --season <season>    Season: auto (default, northern hemisphere), south,
+                           none, or one of: ${SEASON_IDS.join(', ')}.
+                           A holiday theme takes precedence when active.
   -h, --help               Show this help
 
 Examples:
@@ -61,8 +66,9 @@ export async function main(argv = process.argv.slice(2)): Promise<number> {
     json: options.json,
     animation: options.animation,
     holiday: options.holiday,
+    season: options.season,
   });
-  const { state, holiday, report, outPath } = result;
+  const { state, holiday, season, report, outPath } = result;
 
   console.log(`Monkey Civilization generated: ${outPath}`);
   console.log(
@@ -74,6 +80,8 @@ export async function main(argv = process.argv.slice(2)): Promise<number> {
     `  ${state.milestones.buildings} buildings · ${state.stats.activeDays} active days · seed ${state.seed}`,
   );
   if (holiday) console.log(`  Holiday theme: ${holiday.name}`);
+  else if (season) console.log(`  Season: ${season.name}`);
+  if (state.monuments > 0) console.log(`  Golden Banana Monuments: ${state.monuments}`);
   console.log(`  ${formatCompatibilityReport(report)}`);
   return report.ok ? 0 : 1;
 }
@@ -86,6 +94,7 @@ function parseArgs(argv: string[]): CliOptions {
     out: 'monkey-civilization.svg',
     animation: true,
     holiday: 'auto',
+    season: 'auto',
     help: false,
   };
 
@@ -148,6 +157,11 @@ function parseArgs(argv: string[]): CliOptions {
       case '--holiday':
         if (!value) throw new Error('--holiday requires a value');
         options.holiday = parseHolidayOption(value);
+        if (!inlineValue) i += 1;
+        break;
+      case '--season':
+        if (!value) throw new Error('--season requires a value');
+        options.season = parseSeasonOption(value);
         if (!inlineValue) i += 1;
         break;
       default:

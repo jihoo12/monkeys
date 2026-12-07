@@ -516,7 +516,7 @@ function nthWeekdayOfMonth(year: number, month: number, weekday: number, n: numb
 // Shared decoration helpers
 // ---------------------------------------------------------------------------
 
-function fallingParticles(
+export function fallingParticles(
   rng: Rng,
   count: number,
   className: string,
@@ -808,7 +808,7 @@ const CONFETTI = ['#ffd93d', '#6ee7f9', '#ff8fb0', '#7bd389', '#b388ff'] as cons
 const EASTER_COLORS = ['#ffb3c8', '#b07ae8', '#7adf8a', '#ffe066', '#8fd8e8'] as const;
 const AUTUMN = ['#c0561f', '#e0a020', '#a86a2a', '#8a3a10', '#d9822b'] as const;
 
-function scatter(
+export function scatter(
   rng: Rng,
   count: number,
   top: number,
@@ -834,7 +834,7 @@ function star(x: number, y: number, r: number, color: string, extra = ''): strin
   return poly(points, color, extra);
 }
 
-function leafShape(x: number, y: number, scale: number, color: string, flip: boolean): string {
+export function leafShape(x: number, y: number, scale: number, color: string, flip: boolean): string {
   const direction = flip ? -1 : 1;
   return `<g transform="translate(${x} ${y}) scale(${scale * direction} ${scale})">${path(
     'M0 4 C-6 2 -7 -4 0 -7 C7 -4 6 2 0 4 Z',

@@ -69,7 +69,9 @@ function renderFrame(palette: Palette): string {
 function renderCards(state: CivilizationState, palette: Palette): string {
   const progressText =
     state.nextAge === null
-      ? `LVL ${state.level} * MAX LEVEL`
+      ? state.monuments > 0
+        ? `LVL ${state.level} * GOLD X${state.monuments}`
+        : `LVL ${state.level} * MAX LEVEL`
       : `LVL ${state.level} * ${formatPercent(state.ageProgress)} NEXT`;
 
   const cards: Array<{

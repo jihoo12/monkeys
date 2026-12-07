@@ -426,11 +426,13 @@ test('action.yml is a composite action with the documented contract', async () =
     'json_output',
     'animate',
     'holiday',
+    'season',
   ]);
   assert.equal(action.inputs.github_token?.required, true);
   assert.equal(action.inputs.output?.default, 'monkey-civilization.svg');
   assert.equal(action.inputs.animate?.default, 'true');
   assert.equal(action.inputs.holiday?.default, 'auto');
+  assert.equal(action.inputs.season?.default, 'auto');
 
   const setup = action.runs.steps[0];
   assert.equal(setup?.uses, 'actions/setup-node@v4');
@@ -446,6 +448,7 @@ test('action.yml is a composite action with the documented contract', async () =
   assert.equal(generate.env?.INPUT_JSON_OUTPUT, '${{ inputs.json_output }}');
   assert.equal(generate.env?.INPUT_ANIMATE, '${{ inputs.animate }}');
   assert.equal(generate.env?.INPUT_HOLIDAY, '${{ inputs.holiday }}');
+  assert.equal(generate.env?.INPUT_SEASON, '${{ inputs.season }}');
 
   for (const output of Object.values(action.outputs)) {
     assert.match(output.value ?? '', /steps\.generate\.outputs\./);
