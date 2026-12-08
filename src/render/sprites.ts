@@ -4,8 +4,16 @@ import { shade } from './palette.ts';
 import { circle, ellipse, line, poly, rect } from './svg.ts';
 import { pixelText } from './pixel-font.ts';
 import { banana } from './art.ts';
-import { drawCostume, drawHelmetTopper } from './costumes.ts';
+import {
+  drawCostume,
+  drawHelmetTopper,
+  drawSeasonBodyWear,
+  drawSeasonHeadWear,
+  drawSeasonHelmetTopper,
+  seasonHeadReplacesHat,
+} from './costumes.ts';
 import type { HolidayId } from './holidays.ts';
+import type { SeasonId } from './seasons.ts';
 
 export interface MonkeyDrawOptions {
   x: number;
@@ -24,6 +32,8 @@ export interface MonkeyDrawOptions {
   facing?: 1 | -1;
   /** Holiday costume worn over (or instead of) the age headgear. */
   costume?: HolidayId;
+  /** Seasonal everyday wear (skipped whenever a holiday costume is active). */
+  season?: SeasonId;
 }
 
 interface Fur {
@@ -175,11 +185,13 @@ export function drawMonkey(monkey: MonkeyState, options: MonkeyDrawOptions): str
 
   const inner: string[] = [];
 
+  const activeSeason = options.costume ? undefined : options.season;
+
   inner.push(drawTail(fur, outfit, ageId));
   inner.push(drawLegs(fur, outfit, ageId, monkey));
-  inner.push(drawBody(fur, outfit, ageId, monkey));
+  inner.push(drawBody(fur, outfit, ageId, monkey, activeSeason));
   inner.push(drawArms(fur, outfit, ageId, monkey, palette));
-  inner.push(drawHead(fur, outfit, ageId, monkey, palette, options.costume));
+  inner.push(drawHead(fur, outfit, ageId, monkey, palette, options.costume, activeSeason));
   inner.push(drawHeldItem(monkey, palette));
 
   const sprite = inner.join('');
@@ -236,7 +248,13 @@ function drawLegs(fur: Fur, outfit: Outfit, ageId: AgeId, monkey: MonkeyState): 
   return `<g class="leg leg-l">${left}${ankle}</g><g class="leg leg-r">${right}${ankle2}</g>${patches}`;
 }
 
-function drawBody(fur: Fur, outfit: Outfit, ageId: AgeId, monkey: MonkeyState): string {
+function drawBody(
+  fur: Fur,
+  outfit: Outfit,
+  ageId: AgeId,
+  monkey: MonkeyState,
+  season?: SeasonId,
+): string {
   const parts: string[] = [];
   // Rounded torso silhouette.
   parts.push(rect(-5, -20, 10, 13, fur.outline));
@@ -281,6 +299,9 @@ function drawBody(fur: Fur, outfit: Outfit, ageId: AgeId, monkey: MonkeyState): 
     parts.push(rect(-8, -18, 3, 9, outfit.shirtDark));
     parts.push(rect(-8, -17, 1, 7, outfit.shirtLight, 'opacity="0.6"'));
     parts.push(circle(-6.5, -14, 1.2, outfit.trim));
+  }
+  if (season && monkey.accessory !== 'helmet') {
+    parts.push(drawSeasonBodyWear(season, monkey.id));
   }
   return parts.join('');
 }
@@ -343,6 +364,7 @@ function drawHead(
   monkey: MonkeyState,
   palette: Palette,
   costume?: HolidayId,
+  season?: SeasonId,
 ): string {
   const expression = Math.abs(monkey.id + monkey.role.length) % 5;
   const parts: string[] = [];
@@ -434,7 +456,7 @@ function drawHead(
   parts.push(rect(2, -33, 1, 1, fur.furLight));
 
   // Age-specific headgear and accessories.
-  parts.push(drawHeadgear(monkey, fur, outfit, ageId, palette, costume));
+  parts.push(drawHeadgear(monkey, fur, outfit, ageId, palette, costume, season));
   return `<g class="head">${parts.join('')}</g>`;
 }
 
@@ -445,6 +467,7 @@ function drawHeadgear(
   ageId: AgeId,
   palette: Palette,
   costume?: HolidayId,
+  season?: SeasonId,
 ): string {
   const parts: string[] = [];
   if (costume && monkey.accessory !== 'helmet') {
@@ -455,7 +478,12 @@ function drawHeadgear(
     parts.push(drawCostume(costume, monkey.id));
     return parts.join('');
   }
+  const hasRoleHat = monkey.accessory === 'crown' || monkey.accessory === 'hardhat';
+  const seasonReplacesAgeHat =
+    Boolean(season) && monkey.accessory !== 'helmet' && !hasRoleHat && seasonHeadReplacesHat(season!, monkey.id);
+
   if (monkey.accessory === 'helmet') {
+    const topper = costume ? drawHelmetTopper(costume) : season ? drawSeasonHelmetTopper(season) : '';
     parts.push(
       `<g class="helmet">${circle(0, -26, 9, palette.glass, 'opacity="0.22"')}${circle(
         0,
@@ -469,7 +497,7 @@ function drawHeadgear(
         4,
         3,
         palette.metal,
-      )}${rect(-1, -37, 2, 2, palette.accent2)}${costume ? drawHelmetTopper(costume) : ''}</g>`,
+      )}${rect(-1, -37, 2, 2, palette.accent2)}${topper}</g>`,
     );
   } else if (monkey.accessory === 'hardhat') {
     const hat = ageId === 'space' ? palette.accent2 : '#f2b134';
@@ -483,7 +511,7 @@ function drawHeadgear(
         shade(hat, -0.2),
       )}${rect(-4, -36, 4, 1, hatLight, 'opacity="0.8"')}`,
     );
-  } else if (monkey.accessory === 'leaf') {
+  } else if (monkey.accessory === 'leaf' && !seasonReplacesAgeHat) {
     parts.push(
       `${rect(-5, -34, 10, 2, palette.leafDark)}${rect(-4, -35, 8, 1, palette.leaf)}${poly(
         [[-8, -34], [-4, -34], [-5, -31]],
@@ -506,7 +534,7 @@ function drawHeadgear(
         '#fff3a8',
       )}${rect(-1, -36, 2, 1, '#e85d75')}`,
     );
-  } else if (monkey.accessory === 'bow') {
+  } else if (monkey.accessory === 'bow' && !seasonReplacesAgeHat) {
     parts.push(
       `${rect(-1, -34, 2, 2, '#f06292')}${poly([[-6, -35], [-1, -34], [-6, -31]], '#f06292')}${poly(
         [[6, -35], [1, -34], [6, -31]],
@@ -515,9 +543,9 @@ function drawHeadgear(
     );
   }
 
-  if (ageId === 'medieval' && monkey.accessory !== 'crown' && monkey.accessory !== 'hardhat') {
+  if (ageId === 'medieval' && !hasRoleHat && !seasonReplacesAgeHat) {
     parts.push(`${rect(-6, -33, 12, 2, outfit.shirtDark)}${rect(-6, -33, 12, 1, outfit.shirt, 'opacity="0.7"')}`);
-  } else if (ageId === 'industrial' && monkey.accessory !== 'hardhat') {
+  } else if (ageId === 'industrial' && monkey.accessory !== 'hardhat' && !seasonReplacesAgeHat) {
     parts.push(
       `${rect(-6, -34, 12, 2, outfit.shirtDark)}${rect(-4, -35, 8, 2, outfit.shirt)}${rect(
         -7,
@@ -547,6 +575,9 @@ function drawHeadgear(
         outfit.shirtDark,
       )}${rect(5, -29, 2, 1, outfit.trim)}`,
     );
+  }
+  if (season && monkey.accessory !== 'helmet') {
+    parts.push(drawSeasonHeadWear(season, monkey.id, hasRoleHat));
   }
   return parts.join('');
 }
