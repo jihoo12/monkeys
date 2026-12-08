@@ -767,8 +767,33 @@ export function renderSeasonForeground(
 ): string {
   const isSpace = state?.age.id === 'space';
   if (season.id === 'spring') {
-    const petals = fallingParticles(rng, 24, 'season-petal', BLOSSOM, (color, i) =>
-      i % 2 === 0 ? ellipse(0, 0, 2.2, 1.3, color, 'opacity="0.9"') : rect(-1, -1, 2, 2, color, 'opacity="0.9"'),
+    const petals = fallingParticles(
+      rng,
+      26,
+      'season-petal',
+      BLOSSOM,
+      (color, i) => {
+        const spinDur = (1.8 + (i % 5) * 0.3).toFixed(1);
+        const spinDelay = ((i * 0.37) % 2.4).toFixed(2);
+        const dir = i % 2 === 0 ? 'normal' : 'reverse';
+        const scale = (0.85 + (i % 3) * 0.16).toFixed(2);
+        return `<g transform="scale(${scale})"><g class="season-petal-spin" style="animation-duration:${spinDur}s;animation-delay:-${spinDelay}s;animation-direction:${dir}">${poly(
+          [
+            [-2.6, 0],
+            [-1.1, -1.7],
+            [1.4, -1.5],
+            [2.7, -0.5],
+            [1.7, 0.1],
+            [2.5, 0.9],
+            [1, 1.7],
+            [-1.2, 1.5],
+          ],
+          color,
+          'opacity="0.92"',
+        )}${rect(-1, -0.5, 1.6, 1, '#fff6f9', 'opacity="0.65"')}</g></g>`;
+      },
+      9.5,
+      1.4,
     );
     return isSpace ? petals : `<g class="season-petals-wrap">${petals}</g>`;
   }
@@ -788,15 +813,15 @@ export function renderSeasonOverlay(
   switch (season.id) {
     case 'spring': {
       if (isSpace) return '';
-      // Gentle slanted spring rain streaks, active only while rainclouds pass.
+      // Brisk slanted spring rain streaks, active only while rainclouds pass.
       return `<g class="season-precip" opacity="0">${fallingParticles(
         rng,
         36,
         'season-rain',
         ['#d6f2ff', '#ffffff'],
-        (color) => line(0, 0, -2.5, 9, color, 1.1, 'opacity="0.48"'),
-        2,
-        0.35,
+        (color) => line(0, 0, -3, 12, color, 1.1, 'opacity="0.5"'),
+        0.7,
+        0.1,
       )}</g>`;
     }
     case 'summer': {
@@ -848,11 +873,13 @@ function butterflies(rng: Rng): string {
 
 const SEASON_CSS_MAP: Record<SeasonId, string> = {
   spring: `
-.season-petal{animation:season-petal 10s linear infinite}
-.season-rain{animation:season-rain 2.4s linear infinite}
-@keyframes season-petal{0%{transform:translate(0,-10px) rotate(0);opacity:0}10%{opacity:.9}100%{transform:translate(-34px,540px) rotate(300deg);opacity:0}}
+.season-petal{animation:season-petal 11s linear infinite}
+.season-petal-spin{transform-box:fill-box;transform-origin:center;animation:season-petal-spin 2.2s ease-in-out infinite}
+.season-rain{animation:season-rain .9s linear infinite}
+@keyframes season-petal{0%{transform:translate(-95px,-18px);opacity:0}9%{opacity:.94}26%{transform:translate(-8px,62px)}44%{transform:translate(56px,92px)}65%{transform:translate(136px,182px)}82%{transform:translate(188px,226px);opacity:.9}100%{transform:translate(268px,326px);opacity:0}}
+@keyframes season-petal-spin{0%{transform:rotate(0deg) scale(1,1)}25%{transform:rotate(95deg) scale(.92,.22)}50%{transform:rotate(190deg) scale(.9,-.95)}75%{transform:rotate(280deg) scale(.96,.2)}100%{transform:rotate(360deg) scale(1,1)}}
 @keyframes season-rain{0%{transform:translate(16px,-18px);opacity:0}12%{opacity:.85}88%{opacity:.85}100%{transform:translate(-64px,540px);opacity:0}}
-@media (prefers-reduced-motion: reduce){.season-petal,.season-rain{animation:none!important}}
+@media (prefers-reduced-motion: reduce){.season-petal,.season-petal-spin,.season-rain{animation:none!important}}
 `,
   summer: `
 .season-flutter{animation:season-flutter 7s ease-in-out infinite alternate}
