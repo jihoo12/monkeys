@@ -1,5 +1,6 @@
 import type { Palette } from './palette.ts';
 import { shade } from './palette.ts';
+import type { SeasonId } from './seasons.ts';
 import { circle, ellipse, line, path, poly, rect } from './svg.ts';
 
 /**
@@ -373,7 +374,23 @@ export function bananaBunch(x: number, y: number, scale: number, p: Palette): st
   )}${banana(-3, -1, 0.75, p)}${rect(0, -5, 2, 3, p.woodDark)}${rect(0, -5, 1, 2, p.woodLight)}</g>`;
 }
 
-export function bananaPlant(x: number, base: number, scale: number, p: Palette): string {
+export function bananaPlant(
+  x: number,
+  base: number,
+  scale: number,
+  p: Palette,
+  season?: SeasonId | null,
+): string {
+  const seasonal =
+    season === 'winter'
+      ? `${poly([[-2, -24], [-18, -33], [-9, -25]], '#eef6fc', 'opacity="0.78"')}${poly(
+          [[2, -22], [18, -32], [10, -23]],
+          '#ffffff',
+          'opacity="0.78"',
+        )}${poly([[-1, -25], [-8, -37], [-2, -30]], '#ffffff', 'opacity="0.72"')}`
+      : season === 'spring'
+        ? `${circle(-10, -24, 1.5, '#ffc2d4')}${circle(11, -22, 1.4, '#ffe4ec')}`
+        : '';
   return `<g transform="translate(${x} ${base}) scale(${scale})">${ellipse(
     0,
     1,
@@ -389,12 +406,27 @@ export function bananaPlant(x: number, base: number, scale: number, p: Palette):
   )}${poly([[1, -17], [15, -11], [2, -8]], p.leafDark)}${poly(
     [[-1, -25], [-9, -38], [0, -28]],
     shade(p.leaf, 0.12),
-  )}${bananaBunch(0, -21, 1, p)}</g>`;
+  )}${seasonal}${bananaBunch(0, -21, 1, p)}</g>`;
 }
 
-export function bush(x: number, base: number, scale: number, p: Palette, dark = false): string {
+export function bush(
+  x: number,
+  base: number,
+  scale: number,
+  p: Palette,
+  dark = false,
+  season?: SeasonId | null,
+): string {
   const leaf = dark ? p.leafDark : p.leaf;
   const light = shade(leaf, 0.18);
+  const seasonal =
+    season === 'spring'
+      ? `${rect(-10, -9, 2, 2, '#ffc2d4')}${rect(-2, -14, 2, 2, '#ffe4ec')}${rect(6, -12, 2, 2, '#ff9fbf')}${rect(9, -7, 2, 2, '#ffe066')}`
+      : season === 'autumn'
+        ? `${rect(-10, -9, 3, 2, '#e0a020', 'opacity="0.85"')}${rect(5, -12, 3, 2, '#c0561f', 'opacity="0.85"')}`
+        : season === 'winter'
+          ? `${poly([[-13, -9], [-6, -11], [-3, -17], [5, -14], [12, -16], [14, -10], [6, -11], [-2, -13], [-9, -8]], '#f2f8fc', 'opacity="0.88"')}`
+          : '';
   return `<g transform="translate(${x} ${base}) scale(${scale})">${ellipse(0, 0, 13, 3, p.shadow)}${poly(
     [[-13, 0], [-16, -10], [-6, -8], [-3, -17], [5, -13], [12, -16], [15, -6], [10, 0]],
     leaf,
@@ -405,7 +437,7 @@ export function bush(x: number, base: number, scale: number, p: Palette, dark = 
     2,
     p.accent,
     'opacity="0.75"',
-  )}</g>`;
+  )}${seasonal}</g>`;
 }
 
 export function rockCluster(x: number, base: number, scale: number, p: Palette): string {

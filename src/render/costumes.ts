@@ -1,4 +1,5 @@
 import type { HolidayId } from './holidays.ts';
+import type { SeasonId } from './seasons.ts';
 import { circle, line, poly, rect } from './svg.ts';
 
 /**
@@ -460,4 +461,274 @@ function pilgrimBonnet(): string {
     1,
     '#d8ccb8',
   )}${rect(-6, -24, 2, 3, '#d8ccb8')}${rect(4, -24, 2, 3, '#d8ccb8')}`;
+}
+
+// ---------------------------------------------------------------------------
+// Seasonal everyday wear (lighter than holiday costumes)
+// ---------------------------------------------------------------------------
+
+interface SeasonHeadVariant {
+  replacesHat: boolean;
+  draw: () => string;
+}
+
+const SEASON_HEADWEAR: Record<SeasonId, readonly SeasonHeadVariant[]> = {
+  spring: [
+    { replacesHat: false, draw: blossomSprig },
+    { replacesHat: true, draw: rainBucketHat },
+    { replacesHat: true, draw: flowerCrown(['#ffc2d4', '#ffe066', '#ffffff']) },
+  ],
+  summer: [
+    { replacesHat: false, draw: sunglasses },
+    { replacesHat: true, draw: strawSunHat },
+    { replacesHat: true, draw: sunVisor },
+  ],
+  autumn: [
+    { replacesHat: false, draw: autumnLeafClip },
+    { replacesHat: true, draw: autumnBeret },
+    { replacesHat: true, draw: autumnFlatCap },
+  ],
+  winter: [
+    { replacesHat: true, draw: knitBeanie },
+    { replacesHat: false, draw: earmuffs },
+    { replacesHat: true, draw: winterEarflapHat },
+  ],
+};
+
+/** Whether the monkey's seasonal head variant replaces a generic age cap. */
+export function seasonHeadReplacesHat(season: SeasonId, monkeyId: number): boolean {
+  const variants = SEASON_HEADWEAR[season];
+  const variant = variants[Math.abs(monkeyId) % variants.length] ?? variants[0];
+  return variant?.replacesHat ?? false;
+}
+
+/**
+ * Seasonal headwear or facewear for a non-helmeted monkey.
+ * When `keepExistingHat` is true (e.g. crown or hardhat), falls back to a
+ * non-conflicting accent for that season so the role headgear stays visible.
+ */
+export function drawSeasonHeadWear(
+  season: SeasonId,
+  monkeyId: number,
+  keepExistingHat = false,
+): string {
+  const variants = SEASON_HEADWEAR[season];
+  let variant = variants[Math.abs(monkeyId) % variants.length] ?? variants[0];
+  if (keepExistingHat && variant?.replacesHat) {
+    variant = variants.find((candidate) => !candidate.replacesHat);
+  }
+  return variant ? `<g class="season-wear">${variant.draw()}</g>` : '';
+}
+
+/** Seasonal neckwear (scarves and kerchiefs) anchored at the shoulders. */
+export function drawSeasonBodyWear(season: SeasonId, monkeyId: number): string {
+  const index = Math.abs(monkeyId) % 3;
+  switch (season) {
+    case 'spring':
+      if (index === 1) return '';
+      return `<g class="season-wear">${neckerchief(index === 0 ? '#7bd389' : '#ff9fbf', index === 0 ? '#4f9a5a' : '#d6688c')}</g>`;
+    case 'summer':
+      return '';
+    case 'autumn': {
+      const palettes: ReadonlyArray<[string, string, string]> = [
+        ['#b8322a', '#e8b638', '#7e1f1a'],
+        ['#d9822b', '#7a3b1c', '#a85a1a'],
+        ['#3a6b48', '#e0a830', '#254a30'],
+      ];
+      const [main, stripe, dark] = palettes[index] ?? palettes[0]!;
+      return `<g class="season-wear">${knitScarf(main, stripe, dark)}</g>`;
+    }
+    case 'winter': {
+      const palettes: ReadonlyArray<[string, string, string]> = [
+        ['#c8343c', '#f4f8fc', '#8e1e26'],
+        ['#4ea8d8', '#f2f8fc', '#2e729a'],
+        ['#7a2e46', '#f2eadc', '#521a2d'],
+      ];
+      const [main, stripe, dark] = palettes[index] ?? palettes[0]!;
+      return `<g class="season-wear">${knitScarf(main, stripe, dark, true)}</g>`;
+    }
+  }
+  return '';
+}
+
+/** Tiny seasonal antenna topper for helmeted space-age astronauts. */
+export function drawSeasonHelmetTopper(season: SeasonId): string {
+  switch (season) {
+    case 'spring':
+      return `<g class="season-wear">${rect(-2, -42, 4, 2, '#ffc2d4')}${rect(-1, -43, 2, 4, '#ff9fbf')}${rect(-1, -42, 2, 1, '#ffe066')}</g>`;
+    case 'summer':
+      return `<g class="season-wear">${circle(0, -41, 2.5, '#ffd93d')}${rect(-4, -41, 1, 1, '#ffe888')}${rect(3, -41, 1, 1, '#ffe888')}${rect(0, -45, 1, 1, '#ffe888')}</g>`;
+    case 'autumn':
+      return `<g class="season-wear">${rect(-1, -44, 2, 5, '#d96420')}${rect(-3, -42, 6, 2, '#e89e28')}${rect(-2, -43, 4, 1, '#b83b24')}</g>`;
+    case 'winter':
+      return `<g class="season-wear">${rect(-3, -41, 6, 1, '#d8f3ff')}${rect(-0.5, -44, 1, 7, '#ffffff')}${rect(-2, -43, 1, 1, '#9fdcff')}${rect(1, -43, 1, 1, '#9fdcff')}${rect(-2, -40, 1, 1, '#9fdcff')}${rect(1, -40, 1, 1, '#9fdcff')}</g>`;
+  }
+  return '';
+}
+
+function neckerchief(color: string, dark: string): string {
+  return `${rect(-4, -20, 8, 2, dark)}${rect(-4, -20, 8, 1, color)}${poly(
+    [
+      [-2, -19],
+      [2, -19],
+      [0, -16],
+    ],
+    color,
+  )}`;
+}
+
+function knitScarf(main: string, stripe: string, dark: string, thick = false): string {
+  const tailHeight = thick ? 6 : 5;
+  return `${rect(-5, -21, 10, 3, dark)}${rect(-5, -21, 10, 2, main)}${rect(-3, -21, 2, 2, stripe)}${rect(
+    1,
+    -21,
+    2,
+    2,
+    stripe,
+  )}${rect(1, -18, 3, tailHeight, main)}${rect(1, -16, 3, 1, stripe)}${rect(1, -18 + tailHeight, 1, 1, dark)}${rect(
+    3,
+    -18 + tailHeight,
+    1,
+    1,
+    dark,
+  )}`;
+}
+
+function blossomSprig(): string {
+  return `${rect(3, -33, 3, 1, '#4f9a3a')}${rect(4, -35, 3, 3, '#ffc2d4')}${rect(5, -34, 1, 1, '#ffe066')}${rect(
+    6,
+    -33,
+    2,
+    2,
+    '#ffe4ec',
+  )}`;
+}
+
+function rainBucketHat(): string {
+  return `${rect(-8, -33, 16, 2, '#4a8db8')}${rect(-6, -34, 12, 1, '#7bc4e8')}${rect(
+    -5,
+    -37,
+    10,
+    3,
+    '#7bc4e8',
+  )}${rect(-5, -34, 10, 1, '#ffd93d')}${rect(-4, -37, 4, 1, '#bfe6fa', 'opacity="0.7"')}`;
+}
+
+function sunglasses(): string {
+  return `${rect(-5, -28, 4, 3, '#1a1a24')}${rect(1, -28, 4, 3, '#1a1a24')}${rect(-1, -27, 2, 1, '#1a1a24')}${rect(
+    -6,
+    -28,
+    1,
+    1,
+    '#1a1a24',
+  )}${rect(5, -28, 1, 1, '#1a1a24')}${rect(-4, -27, 2, 1, '#6ee7f9', 'opacity="0.7"')}${rect(
+    2,
+    -27,
+    2,
+    1,
+    '#6ee7f9',
+    'opacity="0.7"',
+  )}`;
+}
+
+function strawSunHat(): string {
+  return `${rect(-9, -34, 18, 2, '#d8ae4e')}${rect(-8, -35, 16, 1, '#f2d47e')}${rect(
+    -5,
+    -38,
+    10,
+    3,
+    '#f2d47e',
+  )}${rect(-5, -35, 10, 1, '#e85d75')}${rect(-4, -38, 4, 1, '#fff3b8', 'opacity="0.75"')}${sunglasses()}`;
+}
+
+function sunVisor(): string {
+  return `${rect(-6, -34, 12, 2, '#ff7b54')}${rect(-8, -32, 16, 1, '#d95332')}${rect(
+    -4,
+    -34,
+    5,
+    1,
+    '#ffb884',
+    'opacity="0.75"',
+  )}${sunglasses()}`;
+}
+
+function autumnLeafClip(): string {
+  return `${poly(
+    [
+      [2, -33],
+      [6, -37],
+      [7, -33],
+      [4, -32],
+    ],
+    '#e07a24',
+  )}${rect(4, -35, 2, 1, '#ffd050')}${rect(2, -33, 1, 2, '#7a3b1c')}`;
+}
+
+function autumnBeret(): string {
+  return `${rect(-6, -34, 12, 2, '#7a2428')}${rect(-7, -36, 13, 2, '#a8343a')}${rect(
+    -4,
+    -37,
+    8,
+    1,
+    '#c94c52',
+  )}${rect(0, -39, 1, 2, '#5a1a1e')}`;
+}
+
+function autumnFlatCap(): string {
+  return `${rect(-7, -34, 14, 2, '#5c3f24')}${rect(-5, -37, 11, 3, '#8a623c')}${rect(
+    -4,
+    -37,
+    5,
+    1,
+    '#b58858',
+    'opacity="0.65"',
+  )}${rect(2, -33, 6, 1, '#462e18')}`;
+}
+
+function knitBeanie(): string {
+  return `${rect(-6, -34, 12, 2, '#eaf2f8')}${rect(-6, -33, 12, 1, '#c8d6e2')}${rect(
+    -5,
+    -38,
+    10,
+    4,
+    '#c8343c',
+  )}${rect(-5, -36, 10, 1, '#f4f8fc')}${rect(-4, -38, 3, 2, '#e85b62', 'opacity="0.55"')}${circle(
+    0,
+    -40,
+    2.2,
+    '#ffffff',
+  )}`;
+}
+
+function earmuffs(): string {
+  return `${rect(-6, -33, 12, 1, '#2d4664')}${rect(-7, -32, 1, 5, '#2d4664')}${rect(
+    6,
+    -32,
+    1,
+    5,
+    '#2d4664',
+  )}${rect(-9, -28, 3, 5, '#6ec4e8')}${rect(6, -28, 3, 5, '#6ec4e8')}${rect(
+    -9,
+    -27,
+    1,
+    3,
+    '#eaf7ff',
+    'opacity="0.8"',
+  )}${rect(8, -27, 1, 3, '#eaf7ff', 'opacity="0.8"')}`;
+}
+
+function winterEarflapHat(): string {
+  return `${rect(-6, -37, 12, 4, '#3d5a80')}${rect(-5, -37, 5, 1, '#6889b2', 'opacity="0.6"')}${rect(
+    -7,
+    -34,
+    14,
+    2,
+    '#f2ede4',
+  )}${rect(-7, -32, 2, 5, '#3d5a80')}${rect(5, -32, 2, 5, '#3d5a80')}${rect(-7, -28, 2, 2, '#f2ede4')}${rect(
+    5,
+    -28,
+    2,
+    2,
+    '#f2ede4',
+  )}`;
 }

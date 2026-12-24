@@ -522,6 +522,8 @@ export function fallingParticles(
   className: string,
   colors: readonly string[],
   shape: (color: string, index: number) => string,
+  baseDuration = 6,
+  durationStep = 1.3,
 ): string {
   const parts: string[] = [];
   for (let i = 0; i < count; i += 1) {
@@ -529,7 +531,7 @@ export function fallingParticles(
     const y = rng() * 480;
     const color = colors[i % colors.length] ?? '#ffffff';
     const delay = (i * 0.47) % 9;
-    const duration = 6 + (i % 5) * 1.3;
+    const duration = baseDuration + (i % 5) * durationStep;
     parts.push(
       `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)})"><g class="${className}" style="animation-delay:-${delay.toFixed(2)}s;animation-duration:${duration.toFixed(1)}s">${shape(
         color,

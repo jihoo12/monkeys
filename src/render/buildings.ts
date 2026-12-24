@@ -356,7 +356,7 @@ function drawFarm(level: number, cx: number, base: number, ctx: BuildingContext)
       }
     }
     parts.push(rect(16, -70, 32, 66, p.wood));
-    parts.push(shingleRoof(-96, -68, 24, p, p.roof, p.roofDark, 3));
+    parts.push(`<g transform="translate(32 0)">${shingleRoof(-96, -68, 22, p, p.roof, p.roofDark, 3)}</g>`);
     parts.push(rect(21, -54, 22, 5, p.woodDark));
     parts.push(pixelDoor(23, -34, 14, 30, p, p.woodDark, true));
     parts.push(pixelWindow(34, -52, 9, 10, p, { lit: true, cross: false }));

@@ -14,7 +14,18 @@ import {
 } from './holidays.ts';
 import { circle, ellipse, escapeXml, line, poly, rect } from './svg.ts';
 import { renderMonuments } from './monuments.ts';
-import { renderSeasonOverlay, renderSeasonTerrain, SEASON_CSS, type SeasonDefinition } from './seasons.ts';
+import {
+  planSeasonWeather,
+  renderSeasonBackdrop,
+  renderSeasonCloudDeck,
+  renderSeasonForeground,
+  renderSeasonOverlay,
+  renderSeasonSky,
+  renderSeasonTerrain,
+  seasonCss,
+  type SeasonDefinition,
+  type SeasonId,
+} from './seasons.ts';
 import { pixelText, pixelTextWidth } from './pixel-font.ts';
 import { createRng, type Rng } from '../util/rng.ts';
 import { formatNumber } from '../util/date.ts';
@@ -80,24 +91,28 @@ export function renderScene(
   const seasonRng = createRng(`season:${state.seed}:${state.age.id}:${season?.id ?? 'none'}`);
   const lights: LightSource[] = [];
   const walkers: WalkerAnimation[] = [];
+  const seasonId: SeasonId | null = season?.id ?? null;
+  const weatherSchedule = season ? planSeasonWeather(season, seasonRng) : null;
 
   const background = [
     rect(0, 0, SCENE_WIDTH, SCENE_HEIGHT, 'url(#skyGradient)'),
     rect(0, 0, SCENE_WIDTH, SCENE_HEIGHT, 'url(#skyGlow)'),
     renderSkyBands(palette),
     renderSun(palette, state),
+    season ? renderSeasonSky(season, seasonRng, palette, state) : '',
     renderClouds(rng, palette, state),
     renderSkyCraft(rng, palette, state),
     renderMonuments(state, palette),
     renderBirds(palette, state),
-    renderMountains(rng, palette, state),
+    renderMountains(rng, palette, state, seasonId),
     renderTreeLine(rng, palette, state),
     renderBackdrop(rng, palette, state),
     holiday ? renderHolidayBackdrop(holiday, holidayRng, palette) : '',
+    season ? renderSeasonBackdrop(season, seasonRng, palette, state) : '',
   ].join('');
 
   const ground = [
-    renderGround(rng, palette, state),
+    renderGround(rng, palette, state, seasonId),
     holiday ? renderHolidayTerrain(holiday, holidayRng, palette) : '',
     season ? renderSeasonTerrain(season, seasonRng) : '',
     renderContributionPath(history, state, palette),
@@ -109,12 +124,13 @@ export function renderScene(
     return drawBuilding(slot, BUILDING_BASELINE, palette, state.age.id, lights);
   }).join('');
 
-  const village = renderVillageDetails(rng, palette, state, lights);
+  const village = renderVillageDetails(rng, palette, state, lights, seasonId);
   const holidayGround = holiday
     ? renderHolidayGround(holiday, holidayRng, palette, history.to)
     : '';
-  const monkeys = renderMonkeys(state, palette, walkers, animation, holiday);
-  const foreground = renderForeground(rng, palette, state);
+  const monkeys = renderMonkeys(state, palette, walkers, animation, holiday, seasonId);
+  const foreground = renderForeground(rng, palette, state, seasonId);
+  const seasonForeground = season ? renderSeasonForeground(season, seasonRng, state) : '';
 
   // The day/night overlay must not cover the village when a client ignores
   // CSS animation. Non-space ages start at opacity 0 and animate up; the space
@@ -127,10 +143,11 @@ export function renderScene(
       : `<rect class="night" x="0" y="0" width="${SCENE_WIDTH}" height="${SCENE_HEIGHT}" fill="${palette.night}" opacity="0" style="--night-opacity:${palette.nightOpacity}"/>`;
   const stars = renderStars(rng, palette, state);
   const moon = renderMoon(palette, state);
+  const seasonClouds = season ? renderSeasonCloudDeck(season, seasonRng, palette, state) : '';
   const fireflies = renderFireflies(rng, palette, state);
   const lightLayer = renderLights(lights, palette);
   const holidayOverlay = holiday ? renderHolidayOverlay(holiday, holidayRng, palette, history.to) : '';
-  const seasonOverlay = season ? renderSeasonOverlay(season, seasonRng) : '';
+  const seasonOverlay = season ? renderSeasonOverlay(season, seasonRng, state) : '';
   const header = renderHeader(state, palette, holiday);
 
   const svg = [
@@ -141,9 +158,11 @@ export function renderScene(
     holidayGround,
     monkeys,
     foreground,
+    seasonForeground,
     night,
     stars,
     moon,
+    seasonClouds,
     fireflies,
     lightLayer,
     holidayOverlay,
@@ -152,7 +171,7 @@ export function renderScene(
   ].join('');
 
   const css = animation
-    ? `${renderSceneCss(walkers)}${holiday ? holidayCss(holiday) : ''}${season ? SEASON_CSS : ''}`
+    ? `${renderSceneCss(walkers)}${holiday ? holidayCss(holiday) : ''}${season ? seasonCss(season, weatherSchedule) : ''}`
     : '';
   return { svg, css, lights };
 }
@@ -316,11 +335,22 @@ function renderSkyCraft(rng: Rng, p: Palette, state: CivilizationState): string 
   return parts.join('');
 }
 
-function renderMountains(rng: Rng, p: Palette, state: CivilizationState): string {
+const AUTUMN_SLOPE_COLORS = ['#b53a2a', '#d96b24', '#e2a82e', '#9c4222'] as const;
+const SPRING_SLOPE_COLORS = ['#ffc2d4', '#ffe4ec', '#ffe066', '#d8b4f8'] as const;
+
+function renderMountains(
+  rng: Rng,
+  p: Palette,
+  state: CivilizationState,
+  season: SeasonId | null = null,
+): string {
   const layers: string[] = [];
+  const isSpace = state.age.id === 'space';
+  const farSnow = !isSpace && season !== 'summer' && season !== 'autumn';
+  const midSnow = !isSpace && season === 'winter';
   const configs = [
-    { base: 390, height: 124, color: p.mountainFar, step: 58, snow: state.age.id !== 'space' },
-    { base: 402, height: 90, color: p.mountainMid, step: 46, snow: false },
+    { base: 390, height: 124, color: p.mountainFar, step: 58, snow: farSnow },
+    { base: 402, height: 90, color: p.mountainMid, step: 46, snow: midSnow },
     { base: 414, height: 58, color: p.mountainNear, step: 38, snow: false },
   ];
   for (let layer = 0; layer < configs.length; layer += 1) {
@@ -328,6 +358,7 @@ function renderMountains(rng: Rng, p: Palette, state: CivilizationState): string
     if (!config) continue;
     const points: Array<[number, number]> = [[0, config.base]];
     const facets: string[] = [];
+    let peakIndex = 0;
     for (let x = 0; x <= SCENE_WIDTH + config.step; x += config.step) {
       const peak = config.base - config.height * (0.34 + rng() * 0.66);
       const shoulder = peak + 22 + rng() * 20;
@@ -347,22 +378,103 @@ function renderMountains(rng: Rng, p: Palette, state: CivilizationState): string
             'opacity="0.45"',
           ),
         );
-        if (config.snow) {
+      }
+      if (config.snow) {
+        const depth = season === 'winter' ? (layer === 0 ? 18 : 13) : season === 'spring' ? 8 : 11;
+        const midDepth = season === 'winter' ? (layer === 0 ? 13 : 9) : season === 'spring' ? 6 : 8;
+        const snowColor = season === 'winter' ? '#f2f8fc' : p.cloud;
+        const snowOpacity = season === 'winter' ? (layer === 0 ? '0.84' : '0.72') : season === 'spring' ? '0.52' : '0.65';
+        facets.push(
+          poly(
+            [
+              [x + config.step * 0.34, peak],
+              [x + config.step * 0.26, peak + depth],
+              [x + config.step * 0.34, peak + midDepth],
+              [x + config.step * 0.4, peak + depth + 2],
+              [x + config.step * 0.46, peak + 3],
+            ],
+            snowColor,
+            `opacity="${snowOpacity}"`,
+          ),
+        );
+      }
+      if (!isSpace && season === 'summer' && layer === 1) {
+        // Warm sunlit ridge facets on summer peaks.
+        facets.push(
+          poly(
+            [
+              [x + config.step * 0.34, peak],
+              [x + config.step * 0.34 + 11, peak + 22],
+              [x + config.step * 0.46, peak + 3],
+            ],
+            shade(config.color, 0.34),
+            'opacity="0.34"',
+          ),
+        );
+      } else if (!isSpace && season === 'autumn' && (layer === 1 || layer === 2)) {
+        // Foliage-dappled autumn hillsides aligned inside each peak's slope.
+        const tone = AUTUMN_SLOPE_COLORS[(peakIndex + layer) % AUTUMN_SLOPE_COLORS.length] ?? '#d96b24';
+        const tone2 = AUTUMN_SLOPE_COLORS[(peakIndex + layer + 2) % AUTUMN_SLOPE_COLORS.length] ?? '#e2a82e';
+        const px = x + config.step * 0.34;
+        const rightEdge = x + config.step * 0.46;
+        facets.push(
+          poly(
+            [
+              [px, peak + 5],
+              [px + 10, peak + 24],
+              [rightEdge, peak + 7],
+            ],
+            tone,
+            `opacity="${layer === 1 ? '0.45' : '0.58'}"`,
+          ),
+        );
+        if (layer === 2) {
           facets.push(
             poly(
               [
-                [x + config.step * 0.34, peak],
-                [x + config.step * 0.26, peak + 11],
-                [x + config.step * 0.34, peak + 8],
-                [x + config.step * 0.4, peak + 13],
-                [x + config.step * 0.46, peak + 3],
+                [px - 2, peak + 10],
+                [px + 5, peak + 24],
+                [px - 7, peak + 24],
               ],
-              p.cloud,
-              'opacity="0.65"',
+              tone2,
+              'opacity="0.46"',
             ),
           );
         }
+      } else if (!isSpace && season === 'spring' && layer === 2) {
+        // Soft pastel wildflower specks anchored strictly below each foothill ridge.
+        const bloom1 = SPRING_SLOPE_COLORS[peakIndex % SPRING_SLOPE_COLORS.length] ?? '#ffc2d4';
+        const bloom2 = SPRING_SLOPE_COLORS[(peakIndex + 2) % SPRING_SLOPE_COLORS.length] ?? '#ffe066';
+        const px = x + config.step * 0.34;
+        const slopeX = x + config.step * 0.58;
+        const slopeY = (peak + 3 + shoulder) / 2;
+        facets.push(
+          `${rect(px - 2, peak + 11, 2, 2, bloom1, 'opacity="0.72"')}${rect(
+            px + 3,
+            peak + 15,
+            2,
+            2,
+            bloom2,
+            'opacity="0.72"',
+          )}${rect(slopeX, slopeY + 4, 2, 2, bloom1, 'opacity="0.62"')}`,
+        );
+      } else if (!isSpace && season === 'winter' && layer === 2) {
+        // Snow-dusted ridges along near winter foothills.
+        facets.push(
+          poly(
+            [
+              [x + config.step * 0.34, peak],
+              [x + config.step * 0.24, peak + 9],
+              [x + config.step * 0.34, peak + 6],
+              [x + config.step * 0.42, peak + 10],
+              [x + config.step * 0.46, peak + 3],
+            ],
+            '#eaf5fc',
+            'opacity="0.62"',
+          ),
+        );
       }
+      peakIndex += 1;
     }
     points.push([SCENE_WIDTH, config.base]);
     points.push([SCENE_WIDTH, GROUND_Y + 26]);
@@ -473,7 +585,12 @@ function windmillSilhouette(p: Palette, color: string): string {
 // Ground and contribution path
 // ---------------------------------------------------------------------------
 
-function renderGround(rng: Rng, p: Palette, state: CivilizationState): string {
+function renderGround(
+  rng: Rng,
+  p: Palette,
+  state: CivilizationState,
+  season: SeasonId | null = null,
+): string {
   const parts: string[] = [];
   const space = state.age.id === 'space';
   parts.push(rect(0, GROUND_Y, SCENE_WIDTH, SCENE_HEIGHT - GROUND_Y, p.grass));
@@ -502,7 +619,10 @@ function renderGround(rng: Rng, p: Palette, state: CivilizationState): string {
   for (let i = 0; i < 22; i += 1) {
     const x = 18 + rng() * 924;
     const y = GROUND_Y + 12 + rng() * 58;
-    parts.push(flowers(x, y, p, 0.55 + rng() * 0.3));
+    const scale = 0.55 + rng() * 0.3;
+    if (season !== 'winter') {
+      parts.push(flowers(x, y, p, scale));
+    }
   }
   for (let i = 0; i < 34; i += 1) {
     const x = rng() * SCENE_WIDTH;
@@ -698,6 +818,7 @@ function renderVillageDetails(
   p: Palette,
   state: CivilizationState,
   lights: LightSource[],
+  season: SeasonId | null = null,
 ): string {
   const parts: string[] = [];
   const age = state.age.id;
@@ -716,7 +837,7 @@ function renderVillageDetails(
     }
   }
 
-  parts.push(greatBananaTree(500, 468, p, state));
+  parts.push(greatBananaTree(500, 468, p, state, season));
 
   for (const x of [125, 374, 618, 748, 862]) {
     if (state.ageIndex === 0) {
@@ -738,9 +859,9 @@ function renderVillageDetails(
     parts.push(rect(40, 464, 20, 3, p.woodDark));
     parts.push(rect(44, 460, 12, 4, p.wood));
     parts.push(rockCluster(104, 466, 0.5, p));
-    parts.push(bananaPlant(340, 466, 0.9, p));
-    parts.push(bananaPlant(936, 466, 0.8, p));
-    parts.push(bush(592, 466, 0.9, p, true));
+    parts.push(bananaPlant(340, 466, 0.9, p, season));
+    parts.push(bananaPlant(936, 466, 0.8, p, season));
+    parts.push(bush(592, 466, 0.9, p, true, season));
     parts.push(grassTuft(646, 466, 10, p));
     parts.push(firePit(718, 466, 0.55, p));
     parts.push(rockCluster(890, 466, 0.55, p));
@@ -750,10 +871,10 @@ function renderVillageDetails(
     parts.push(cart(274, 466, p));
     parts.push(well(574, 466, p));
     parts.push(smallFence(630, 466, 26, p));
-    parts.push(bananaPlant(666, 466, 0.8, p));
+    parts.push(bananaPlant(666, 466, 0.8, p, season));
     parts.push(barrel(928, 466, p));
     parts.push(pottedPlant(398, 465, 0.8, p));
-    parts.push(bush(848, 466, 0.75, p, true));
+    parts.push(bush(848, 466, 0.75, p, true, season));
   } else if (age === 'industrial') {
     parts.push(steamVent(96, 466, p, 0));
     parts.push(steamVent(350, 466, p, 1.1));
@@ -767,17 +888,17 @@ function renderVillageDetails(
     parts.push(coalPile(806, 466, p));
     parts.push(railSignal(590, 466, p));
   } else if (age === 'modern') {
-    parts.push(streetTree(96, 466, p));
-    parts.push(streetTree(344, 466, p));
-    parts.push(streetTree(658, 466, p));
-    parts.push(streetTree(920, 466, p));
+    parts.push(streetTree(96, 466, p, season));
+    parts.push(streetTree(344, 466, p, season));
+    parts.push(streetTree(658, 466, p, season));
+    parts.push(streetTree(920, 466, p, season));
     parts.push(bench(160, 466, p));
     parts.push(hydrant(236, 466, p));
     parts.push(trafficLight(400, 466, p));
     parts.push(scooter(742, 466, p));
     parts.push(crate(866, 466, p, 0.75, false));
     parts.push(pottedPlant(680, 465, 0.85, p));
-    parts.push(bush(846, 466, 0.55, p, true));
+    parts.push(bush(846, 466, 0.55, p, true, season));
   } else {
     parts.push(robot(102, 466, p));
     parts.push(holoSign(156, 466, p, 'OOK'));
@@ -788,7 +909,9 @@ function renderVillageDetails(
     parts.push(crate(944, 466, p, 0.75, false));
     parts.push(antenna(398, 466, 28, p, p.accent2));
     parts.push(drone(910, 438, p, 0.7));
-    parts.push(flowers(820, 466, p, 0.8));
+    if (season !== 'winter') {
+      parts.push(flowers(820, 466, p, 0.8));
+    }
   }
 
   // Loose stones and grass tufts keep the verge lively but not cluttered.
@@ -806,7 +929,13 @@ function renderVillageDetails(
   return parts.join('');
 }
 
-function greatBananaTree(x: number, base: number, p: Palette, state: CivilizationState): string {
+function greatBananaTree(
+  x: number,
+  base: number,
+  p: Palette,
+  state: CivilizationState,
+  season: SeasonId | null = null,
+): string {
   const advanced = state.ageIndex >= 2;
   const planter = advanced
     ? `${rect(-25, -9, 50, 9, state.age.id === 'space' ? p.metalDark : p.stoneDark)}${rect(
@@ -815,8 +944,28 @@ function greatBananaTree(x: number, base: number, p: Palette, state: Civilizatio
         46,
         4,
         state.age.id === 'space' ? p.metal : p.stone,
-      )}${rect(-6, -11, 12, 2, p.dirtDark)}${rect(-2, -12, 4, 2, p.grassDark)}`
-    : `${ellipse(0, -4, 22, 5, p.dirtDark)}${rect(-15, -8, 30, 4, p.dirtDark)}${flowers(8, -6, p, 0.7)}`;
+      )}${rect(-6, -11, 12, 2, p.dirtDark)}${rect(-2, -12, 4, 2, p.grassDark)}${
+        season === 'winter' ? rect(-23, -12, 46, 2, '#f2f8fc', 'opacity="0.82"') : ''
+      }`
+    : `${ellipse(0, -4, 22, 5, p.dirtDark)}${rect(-15, -8, 30, 4, p.dirtDark)}${
+        season === 'winter'
+          ? ellipse(0, -8, 17, 2.5, '#f2f8fc', 'opacity="0.82"')
+          : flowers(8, -6, p, 0.7)
+      }`;
+  const canopySeason =
+    season === 'spring'
+      ? `${circle(-26, -82, 2.6, '#ffc2d4')}${circle(24, -84, 2.4, '#ffe4ec')}${circle(-14, -104, 2.2, '#ff9fbf')}${circle(16, -102, 2.5, '#ffc2d4')}${circle(-2, -116, 2.2, '#ffe4ec')}`
+      : season === 'winter'
+        ? `${poly([[-4, -72], [-38, -86], [-24, -77]], '#f2f8fc', 'opacity="0.84"')}${poly(
+            [[4, -72], [40, -88], [26, -78]],
+            '#ffffff',
+            'opacity="0.84"',
+          )}${poly([[-4, -78], [-28, -105], [-16, -94]], '#ffffff', 'opacity="0.82"')}${poly(
+            [[4, -78], [32, -108], [20, -96]],
+            '#eaf6ff',
+            'opacity="0.82"',
+          )}${poly([[-5, -84], [-14, -118], [-6, -123], [-1, -106]], '#ffffff', 'opacity="0.8"')}`
+        : '';
   const canopy = [
     poly([[-4, -70], [-40, -86], [-50, -78], [-14, -62]], p.leafDark),
     poly([[4, -70], [42, -88], [52, -80], [12, -60]], p.leaf),
@@ -832,6 +981,7 @@ function greatBananaTree(x: number, base: number, p: Palette, state: Civilizatio
     line(3, -74, 34, -108, p.leafDark, 1),
     rect(-4, -78, 8, 8, p.woodDark),
     rect(-2, -76, 4, 6, p.wood),
+    canopySeason,
     bananaBunch(13, -64, 1, p),
     bananaBunch(-16, -72, 1, p),
     bananaBunch(2, -90, 1, p),
@@ -852,6 +1002,7 @@ function renderMonkeys(
   walkers: WalkerAnimation[],
   animation: boolean,
   holiday: HolidayDefinition | null = null,
+  season: SeasonId | null = null,
 ): string {
   const parts: string[] = [];
   const monkeys = state.visibleMonkeys;
@@ -900,6 +1051,7 @@ function renderMonkeys(
         celebrate,
         facing,
         costume: holiday?.id,
+        season: season ?? undefined,
       }),
     );
 
@@ -983,16 +1135,21 @@ function renderMonkeys(
 // Foreground and atmosphere
 // ---------------------------------------------------------------------------
 
-function renderForeground(rng: Rng, p: Palette, state: CivilizationState): string {
+function renderForeground(
+  rng: Rng,
+  p: Palette,
+  state: CivilizationState,
+  season: SeasonId | null = null,
+): string {
   const parts: string[] = [];
   const age = state.age.id;
   if (age === 'stone' || age === 'medieval') {
-    parts.push(bananaPlant(18, 500, 1.15, p));
-    parts.push(bananaPlant(48, 500, 0.9, p));
-    parts.push(bananaPlant(930, 500, 1.1, p));
-    parts.push(bananaPlant(954, 500, 1.25, p));
-    parts.push(bush(84, 500, 0.9, p, true));
-    parts.push(bush(900, 500, 0.8, p, true));
+    parts.push(bananaPlant(18, 500, 1.15, p, season));
+    parts.push(bananaPlant(48, 500, 0.9, p, season));
+    parts.push(bananaPlant(930, 500, 1.1, p, season));
+    parts.push(bananaPlant(954, 500, 1.25, p, season));
+    parts.push(bush(84, 500, 0.9, p, true, season));
+    parts.push(bush(900, 500, 0.8, p, true, season));
   } else if (age === 'industrial') {
     parts.push(pipeStub(22, 500, p));
     parts.push(barrel(76, 500, p));
@@ -1000,9 +1157,9 @@ function renderForeground(rng: Rng, p: Palette, state: CivilizationState): strin
     parts.push(pipeStub(948, 500, p));
   } else if (age === 'modern') {
     parts.push(pottedPlant(20, 500, 1.25, p));
-    parts.push(bush(68, 500, 0.7, p, true));
+    parts.push(bush(68, 500, 0.7, p, true, season));
     parts.push(pottedPlant(928, 500, 1.2, p));
-    parts.push(bush(892, 500, 0.7, p, true));
+    parts.push(bush(892, 500, 0.7, p, true, season));
   } else {
     parts.push(pipeStub(20, 500, p));
     parts.push(crate(902, 500, p, 1.1, false));
@@ -1307,20 +1464,27 @@ function railSignal(x: number, base: number, p: Palette): string {
   )}${circle(0, -39, 2.5, p.fire, 'class="blink"')}${rect(-7, -46, 14, 2, p.metal)}</g>`;
 }
 
-function streetTree(x: number, base: number, p: Palette): string {
+function streetTree(x: number, base: number, p: Palette, season: SeasonId | null = null): string {
+  const crown = season === 'spring' ? '#f4a4c0' : season === 'autumn' ? '#d97a28' : p.leaf;
+  const crownDark = season === 'spring' ? '#d6789c' : season === 'autumn' ? '#a6481c' : p.leafDark;
+  const crownLight = season === 'spring' ? '#ffd8e6' : season === 'autumn' ? '#f0b83a' : p.jungleLight;
+  const cap =
+    season === 'winter'
+      ? `${ellipse(2, -47, 7, 3, '#f2f8fc', 'opacity="0.9"')}${ellipse(-7, -34, 6, 2.5, '#eaf6ff', 'opacity="0.85"')}${ellipse(8, -42, 6, 2.5, '#ffffff', 'opacity="0.88"')}`
+      : '';
   return `<g transform="translate(${x} ${base})">${ellipse(0, 1, 10, 2, p.shadow)}${rect(
     -2,
     -28,
     4,
     28,
     p.woodDark,
-  )}${rect(-1, -28, 2, 28, p.wood)}${ellipse(0, -36, 15, 13, p.leaf)}${ellipse(-8, -30, 9, 8, p.leafDark)}${ellipse(
+  )}${rect(-1, -28, 2, 28, p.wood)}${ellipse(0, -36, 15, 13, crown)}${ellipse(-8, -30, 9, 8, crownDark)}${ellipse(
     8,
     -38,
     8,
     8,
-    p.leaf,
-  )}${ellipse(2, -46, 7, 6, p.jungleLight)}${rect(-10, -2, 20, 2, p.stoneDark)}</g>`;
+    crown,
+  )}${ellipse(2, -46, 7, 6, crownLight)}${cap}${rect(-10, -2, 20, 2, p.stoneDark)}</g>`;
 }
 
 function bench(x: number, base: number, p: Palette): string {
